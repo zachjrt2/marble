@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Mega-Spinner Marble Royale</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #05070a; font-family: 'Segoe UI', sans-serif; }
+  #winner {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    color: #fff; font-size: 48px; font-weight: bold; display: none;
+    text-shadow: 0 0 20px #00ff88; z-index: 100;
+    background: rgba(0, 0, 0, 0.8); padding: 15px 40px; border-radius: 15px; border: 3px solid #00ff88;
+     scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+  #winner::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Opera */
+}
+
+ #leaderboard {
+  position: fixed; top: 20px; right: 20px; background: rgba(0,0,0,0.5);
+  padding: 15px; border-radius: 12px; color: #fff; font-size: 11px;
+  width: 220px; max-height: 85vh; overflow-y: auto; z-index: 100;
+  border: 1px solid #00ff88;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+#leaderboard::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Opera */
+}
+  .leader-item {
+    padding: 6px 10px; margin: 3px 0; border-radius: 4px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .finished { opacity: 0.6; background: rgba(0,255,136,0.1) !important; }
+  #controls { position: fixed; bottom: 20px; left: 20px; z-index: 100; }
+  #setupPanel {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.95); padding: 40px; border-radius: 20px;
+    border: 3px solid #00ff88; z-index: 200; text-align: center;
+  }
+  #setupPanel input {
+    padding: 12px; font-size: 16px; border-radius: 8px; border: 2px solid #00ff88;
+    background: #111; color: #fff; width: 300px; margin: 10px 0;
+  }
+  #setupPanel button {
+    margin: 10px 5px;
+  }
+  button {
+    background: #00ff88; color: #000; border: none; padding: 15px 30px; 
+    font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  button:hover { background: #00cc6e; transform: scale(1.05); }
+  button:disabled { background: #555; cursor: not-allowed; transform: none; }
+  .marble-label {
+    position: absolute; color: #fff; font-size: 10px; font-weight: bold;
+    text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none;
+    white-space: nowrap; z-index: 50;
+  }
+  #finishList {
+    position: fixed; top: 20px; left: 20px; background: rgba(0,0,0,0.9);
+    padding: 15px; border-radius: 12px; color: #fff; font-size: 12px;
+    width: 200px; max-height: 400px; overflow-y: auto; z-index: 100;
+    border: 1px solid #ffd700; display: none;
+      scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+  }
+
+  #finishList::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Opera */
+}
+
+  .finish-item {
+    padding: 8px; margin: 5px 0; border-radius: 4px;
+    border-left: 4px solid;
+  }
+</style>
+</head>
+<body>
+
+<div id="winner"></div>
+<div id="finishList">
+  <div style="font-weight: bold; margin-bottom: 10px; color: #ffd700; text-align: center;">FINAL RESULTS</div>
+  <div id="finishOrder"></div>
+</div>
+<div id="leaderboard">
+  <div style="font-weight: bold; margin-bottom: 10px; color: #00ff88; text-align: center;">SPINNER GAUNTLET</div>
+  <div id="positions"></div>
+</div>
+<div id="setupPanel">
+  <h2 style="color: #00ff88; margin-top: 0;">MARBLE ROYALE SETUP</h2>
+  <div style="margin: 20px 0;">
+    <div style="display: flex; gap: 10px; align-items: center; justify-content: center; margin-bottom: 15px;">
+      <input type="text" id="channelInput" placeholder="Enter Twitch channel..." 
+        style="padding: 12px; font-size: 16px; border-radius: 8px; border: 2px solid #00ff88;
+        background: #111; color: #fff; width: 250px;" />
+      <button onclick="autoFetchViewers()" id="autoFetchBtn" style="padding: 12px 24px; font-size: 16px; background: linear-gradient(135deg, #00ff88, #00cc6e);">
+        ⚡ Auto Fetch
+      </button>
+    </div>
+    <div style="background: rgba(0,255,136,0.1); padding: 12px; border-radius: 8px; margin-bottom: 15px;">
+      <div style="font-size: 12px; color: #00ff88; text-align: center; line-height: 1.5;">
+        <strong>Auto Mode:</strong> Listens to live chat for 60 seconds.<br>
+        <span style="font-size: 11px; color: #aaa;">⚠️ Only works on channels with ACTIVE chat. Need instant results? Use Random Names.</span>
+      </div>
+    </div>
+    <textarea id="namesInput" placeholder="Names will appear here automatically..." 
+      style="padding: 12px; font-size: 14px; border-radius: 8px; border: 2px solid #00ff88;
+      background: #111; color: #fff; width: 320px; height: 120px; margin: 10px 0; resize: vertical;
+      font-family: 'Segoe UI', sans-serif;"></textarea>
+    <div style="margin: 10px 0;">
+      <button onclick="loadRandomNames()" style="padding: 10px 20px; font-size: 14px; background: #9900ff;">
+        🎲 Use Random Names
+      </button>
+    </div>
+  </div>
+  <button id="startBtn" onclick="startRace()">🏁 START RACE</button>
+  <div id="statusMsg" style="margin-top: 15px; color: #00ff88; min-height: 20px; font-size: 14px; font-weight: bold;"></div>
+</div>
+<div id="controls" style="display: none;">
+  <button onclick="location.reload()">🔄 NEW CHAOS RACE</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+<script>
+const { Engine, Render, Runner, Bodies, Composite, Body, Events } = Matter;
+
+let engine, render, runner;
+let marbles = [];
+let marbleStates = [];
+let finishOrder = [];
+let raceStarted = false;
+let won = false;
+
+let ws = null;
+let collectedChatters = new Set();
+let isCollecting = false;
+let collectionTimer = null;
+
+const defaultNames = [
+  "SpeedyGonzales", "TurboTurtle", "RocketRaccoon", "FastFreddy", "QuicksilverQT",
+  "ZippyZebra", "SwiftSamurai", "NitroNinja", "BlazeRunner", "LightningLeo",
+  "VelocityVixen", "DashDynamo", "ThunderThighs", "RapidRabbit", "FlashFox",
+  "JetJaguar", "SonicSloth", "HyperHawk", "MeteorMike", "CosmicCruiser",
+  "BlazeFury", "QuantumQuick", "NeonNinja", "TurboTiger", "CosmicCat",
+  "PhotonPhoenix", "HyperHedgehog", "StellarSteed", "WarpWolf", "VortexViper"
+];
+
+function loadRandomNames() {
+  const shuffled = [...defaultNames].sort(() => Math.random() - 0.5);
+  const count = 15 + Math.floor(Math.random() * 16);
+  document.getElementById('namesInput').value = shuffled.slice(0, count).join('\n');
+  document.getElementById('statusMsg').textContent = `✓ Loaded ${count} random racers!`;
+  document.getElementById('statusMsg').style.color = '#00ff88';
+}
+
+async function autoFetchViewers() {
+  const channel = document.getElementById('channelInput').value.trim().toLowerCase();
+  const statusDiv = document.getElementById('statusMsg');
+  const btn = document.getElementById('autoFetchBtn');
+  
+  if (!channel) {
+    statusDiv.textContent = '⚠️ Please enter a channel name';
+    statusDiv.style.color = '#ff6600';
+    return;
+  }
+  
+  if (isCollecting) {
+    statusDiv.textContent = '⚠️ Already fetching...';
+    return;
+  }
+  
+  btn.disabled = true;
+  btn.textContent = '⏳ Fetching...';
+  isCollecting = true;
+  collectedChatters.clear();
+  
+  statusDiv.textContent = '🔍 Connecting to Twitch IRC...';
+  statusDiv.style.color = '#00ff88';
+  
+  try {
+    if (ws) ws.close();
+    
+    ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+    let startTime = Date.now();
+    let messageCount = 0;
+    
+    ws.onopen = () => {
+      const username = 'justinfan' + Math.floor(Math.random() * 999999);
+      ws.send(`NICK ${username}`);
+      ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership');
+      ws.send(`JOIN #${channel}`);
+      statusDiv.textContent = `✓ Connected! Monitoring #${channel} for 60 seconds...`;
+    };
+    
+    ws.onmessage = (event) => {
+      const msg = event.data.trim();
+      messageCount++;
+      
+      if (msg.startsWith('PING')) {
+        ws.send('PONG :tmi.twitch.tv');
+        return;
+      }
+      
+      // Primary method: Parse PRIVMSG (chat messages)
+      // Format: :username!username@username.tmi.twitch.tv PRIVMSG #channel :message
+      if (msg.includes('PRIVMSG')) {
+        const usernameMatch = msg.match(/:(\w+)![\w]+@[\w]+\.tmi\.twitch\.tv PRIVMSG/);
+        if (usernameMatch && usernameMatch[1]) {
+          const username = usernameMatch[1].toLowerCase();
+          if (!username.startsWith('justinfan')) {
+            collectedChatters.add(username);
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            statusDiv.textContent = `💬 ${collectedChatters.size} chatters | ${messageCount} msgs | ${60 - elapsed}s left`;
+          }
+        }
+      }
+      
+      // Secondary: Catch JOIN events (people joining channel)
+      if (msg.includes(' JOIN #')) {
+        const usernameMatch = msg.match(/:(\w+)![\w]+@[\w]+\.tmi\.twitch\.tv JOIN/);
+        if (usernameMatch && usernameMatch[1]) {
+          const username = usernameMatch[1].toLowerCase();
+          if (!username.startsWith('justinfan')) {
+            collectedChatters.add(username);
+          }
+        }
+      }
+      
+      // Log for debugging
+      if (msg.includes('PRIVMSG') || msg.includes('353')) {
+        console.log('IRC:', msg.substring(0, 150));
+      }
+    };
+    
+    ws.onerror = (err) => {
+      console.error('WebSocket error:', err);
+      statusDiv.textContent = '❌ Connection error. Channel might be offline or restricted.';
+      statusDiv.style.color = '#ff6600';
+    };
+    
+    ws.onclose = () => {
+      console.log('WebSocket closed');
+    };
+    
+    // 60 second collection period for maximum capture
+    collectionTimer = setTimeout(() => {
+      finalizeFetch(btn, statusDiv, true);
+    }, 60000);
+    
+  } catch (error) {
+    statusDiv.textContent = `❌ Error: ${error.message}`;
+    statusDiv.style.color = '#ff6600';
+    finalizeFetch(btn, statusDiv, false);
+  }
+}
+
+function finalizeFetch(btn, statusDiv, success) {
+  if (ws) {
+    ws.close();
+    ws = null;
+  }
+  
+  if (collectionTimer) {
+    clearTimeout(collectionTimer);
+    collectionTimer = null;
+  }
+  
+  if (collectedChatters.size > 0) {
+    const chatters = Array.from(collectedChatters);
+    const shuffled = chatters.sort(() => Math.random() - 0.5);
+    const selected = shuffled.slice(0, Math.min(50, shuffled.length));
+    
+    document.getElementById('namesInput').value = selected.join('\n');
+    statusDiv.textContent = `✅ Success! Collected ${selected.length} chatters from live chat!`;
+    statusDiv.style.color = '#00ff88';
+  } else {
+    statusDiv.innerHTML = `
+      <div style="color: #ff6600;">
+        ❌ No chat activity detected in 60 seconds.<br>
+        <span style="font-size: 12px;">Channel may have slow/no chat. Loading random names instead...</span>
+      </div>
+    `;
+    
+    // Auto-load random names as fallback
+    setTimeout(() => {
+      loadRandomNames();
+      statusDiv.innerHTML = `
+        <div style="color: #ff6600;">No chat activity detected.</div>
+        <div style="color: #00ff88; margin-top: 8px;">🎲 Loaded random names instead! Ready to race.</div>
+      `;
+    }, 1500);
+  }
+  
+  isCollecting = false;
+  btn.disabled = false;
+  btn.textContent = '⚡ Auto Fetch';
+}
+
+function parseRacerNames() {
+  const input = document.getElementById('namesInput').value.trim();
+  
+  if (!input) {
+    return [...defaultNames].sort(() => Math.random() - 0.5).slice(0, 20);
+  }
+  
+  const names = input.split('\n')
+    .map(name => name.trim())
+    .filter(name => name.length > 0 && name.length < 30);
+  
+  if (names.length === 0) {
+    return [...defaultNames].sort(() => Math.random() - 0.5).slice(0, 20);
+  }
+  
+  // Use actual number of names provided (between 2 and 50)
+  return names.slice(0, 50);
+}
+
+async function startRace() {
+  const btn = document.getElementById('startBtn');
+  btn.disabled = true;
+  
+  const statusDiv = document.getElementById('statusMsg');
+  statusDiv.textContent = 'Loading racers...';
+  statusDiv.style.color = '#00ff88';
+  
+  const racerNames = parseRacerNames();
+  
+  if (racerNames.length < 2) {
+    statusDiv.textContent = 'Need at least 2 racers! Using random names...';
+    statusDiv.style.color = '#ff6600';
+    setTimeout(() => {
+      document.getElementById('setupPanel').style.display = 'none';
+      document.getElementById('controls').style.display = 'block';
+      initializeRace([...defaultNames].sort(() => Math.random() - 0.5).slice(0, 20));
+    }, 1000);
+    return;
+  }
+  
+  statusDiv.textContent = `${racerNames.length} racers ready!`;
+  
+  setTimeout(() => {
+    document.getElementById('setupPanel').style.display = 'none';
+    document.getElementById('controls').style.display = 'block';
+    initializeRace(racerNames);
+  }, 500);
+}
+
+function initializeRace(racerNames) {
+  raceStarted = true;
+  
+  engine = Engine.create();
+  engine.gravity.y = 1.1;
+
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const trackHeight = 50000;
+
+  render = Render.create({
+    element: document.body,
+    engine,
+    options: { width, height, wireframes: false, background: '#05070a' }
+  });
+
+  Render.run(render);
+  runner = Runner.create();
+  Runner.run(runner, engine);
+
+ const wallOptions = { isStatic: true, render: { fillStyle: '#111' }, friction: 0 };
+Composite.add(engine.world, [
+  Bodies.rectangle(width / 2, trackHeight + 50, width, 100, wallOptions),
+  Bodies.rectangle(-20, trackHeight / 2, 40, trackHeight, { ...wallOptions, label: 'leftWall' }),
+  Bodies.rectangle(width + 20, trackHeight / 2, 40, trackHeight, { ...wallOptions, label: 'rightWall' })
+]);
+
+  const rotatingPieces = [];
+
+  function createSpinner(x, y, length, speed, color) {
+    const spinner = Bodies.rectangle(x, y, length, 15, {
+      isStatic: true,
+      render: { fillStyle: color }
+    });
+    spinner.rotSpeed = speed;
+    rotatingPieces.push(spinner);
+    return spinner;
+  }
+
+  let currY = 400;
+  const columns = Math.max(4, Math.floor(width / 120));
+
+  while (currY < trackHeight - 800) {
+    const rowType = Math.random();
+
+    if (rowType < 0.35) {
+      const spacing = width / columns;
+      for (let i = 0; i <= columns; i++) {
+        const x = i * spacing + (Math.random() * 20 - 10);
+        const speed = (Math.random() * 0.1 + 0.05) * (Math.random() > 0.5 ? 1 : -1);
+        const length = 60 + Math.random() * 260;
+        const color = `hsl(${140 + Math.random() * 40}, 100%, 50%)`;
+        Composite.add(engine.world, createSpinner(x, currY, length, speed, color));
+      }
+      currY += 250;
+    }
+    else if (rowType < 0.55) {
+      const speed = 0.03 * (Math.random() > 0.5 ? 1 : -1);
+      Composite.add(engine.world, [
+        createSpinner(width * 0.25, currY, width * 0.4, speed, '#ff0055'),
+        createSpinner(width * 0.75, currY, width * 0.4, -speed, '#ff0055')
+      ]);
+      currY += 400;
+    }
+    else if (rowType < 0.7) {
+      for (let i = 0; i < columns * 2; i++) {
+        const x = Math.random() * width;
+        Composite.add(engine.world, Bodies.circle(x, currY, 20, {
+          isStatic: true,
+          restitution: 2,
+          render: { fillStyle: '#fff' }
+        }));
+      }
+      currY += 300;
+    }
+    else if (rowType < 0.8) {
+      const gateCount = 3;
+      const gateWidth = 80;
+      const spacing = width / (gateCount + 1);
+      for (let i = 1; i <= gateCount; i++) {
+        const x = i * spacing;
+        Composite.add(engine.world, [
+          Bodies.rectangle(x - gateWidth/2, currY, 30, 100, {
+            isStatic: true,
+            render: { fillStyle: '#ff6600' }
+          }),
+          Bodies.rectangle(x + gateWidth/2, currY, 30, 100, {
+            isStatic: true,
+            render: { fillStyle: '#ff6600' }
+          })
+        ]);
+      }
+      currY += 350;
+    }
+    else if (rowType < 0.9) {
+      for (let i = 0; i < columns / 2; i++) {
+        const x = (i + 1) * (width / (columns / 2 + 1));
+        const speed = 0.08 * (i % 2 === 0 ? 1 : -1);
+        Composite.add(engine.world, createSpinner(x, currY, 200, speed, '#00ccff'));
+      }
+      currY += 350;
+    }
+    else {
+      const rampCount = 4;
+      const rampSpacing = width / rampCount;
+      for (let i = 0; i < rampCount; i++) {
+        const x = i * rampSpacing + rampSpacing / 2;
+        const angle = (i % 2 === 0 ? 0.3 : -0.3);
+        Composite.add(engine.world, Bodies.rectangle(x, currY, 150, 15, {
+          isStatic: true,
+          angle: angle,
+          render: { fillStyle: '#9900ff' }
+        }));
+      }
+      currY += 280;
+    }
+
+    if (Math.random() > 0.7) {
+      Composite.add(engine.world, [
+        createSpinner(0, currY - 100, 100, 0.1, '#333'),
+        createSpinner(width, currY - 100, 100, -0.1, '#333')
+      ]);
+    }
+  }
+
+  Composite.add(engine.world, rotatingPieces);
+
+  const finishZone = Bodies.rectangle(width/2, trackHeight - 150, width, 80, { 
+    isStatic: true, isSensor: true, render: { fillStyle: 'rgba(0, 255, 136, 0.2)' },
+    label: 'finish'
+  });
+  Composite.add(engine.world, finishZone);
+
+  marbles = [];
+  marbleStates = [];
+  
+  const numRacers = racerNames.length;
+  const startWidth = Math.min(600, width - 100);
+  const marbleSpacing = numRacers > 20 ? startWidth / numRacers : 25;
+  const startX = width / 2 - (numRacers * marbleSpacing) / 2;
+  
+  for (let i = 0; i < numRacers; i++) {
+    const hue = (i * (360 / numRacers)) % 360;
+    const color = `hsl(${hue}, 100%, 60%)`;
+    const m = Bodies.circle(startX + (i * marbleSpacing), 100, 11, {
+      restitution: 0.4,
+      friction: 0.0001,
+      density: 0.001,
+      label: racerNames[i],
+      render: { fillStyle: color, strokeStyle: '#fff', lineWidth: 2 }
+    });
+    marbles.push(m);
+    marbleStates.push({ 
+      lastY: 0, 
+      stuckTicks: 0, 
+      color,
+      name: racerNames[i],
+      finished: false,
+      finishPlace: null
+    });
+    Composite.add(engine.world, m);
+  }
+
+  Events.on(engine, 'beforeUpdate', () => {
+    rotatingPieces.forEach(p => Body.rotate(p, p.rotSpeed));
+  });
+
+  Events.on(engine, 'afterUpdate', () => {
+    let leadY = 0;
+    marbles.forEach((m, i) => {
+      if (m.position.y > leadY) leadY = m.position.y;
+      
+      const state = marbleStates[i];
+        if (!state.finished) {
+        // Check velocity magnitude to detect truly stuck marbles
+        const velocityMagnitude = Math.sqrt(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y);
+        
+        if (Math.abs(m.position.y - state.lastY) < 0.5 && velocityMagnitude < 0.3) {
+            state.stuckTicks++;
+            
+            // Apply increasingly strong forces
+            if (state.stuckTicks > 60) {
+            // Give it a strong random velocity boost
+            Body.setVelocity(m, {
+                x: (Math.random() - 0.5) * 8,
+                y: Math.random() * 3 + 1
+            });
+            
+            // Also apply a force for good measure
+            Body.applyForce(m, m.position, { 
+                x: (Math.random() - 0.5) * 0.02, 
+                y: 0.015 
+            });
+            }
+            
+            // Nuclear option if REALLY stuck
+            if (state.stuckTicks > 180) {
+            Body.setPosition(m, {
+                x: m.position.x + (Math.random() - 0.5) * 100,
+                y: m.position.y + 50
+            });
+            Body.setVelocity(m, {
+                x: (Math.random() - 0.5) * 10,
+                y: 5
+            });
+            state.stuckTicks = 0;
+            }
+        } else { 
+            state.stuckTicks = 0; 
+        }
+        state.lastY = m.position.y;
+        }
+    });
+
+    const targetCamY = leadY - height / 2;
+    const currentCamY = render.bounds.min.y;
+    const smoothY = currentCamY + (targetCamY - currentCamY) * 0.12;
+
+    Render.lookAt(render, {
+      min: { x: 0, y: smoothY },
+      max: { x: width, y: smoothY + height }
+    });
+
+    updateNameTags();
+
+    const sorted = [...marbles].map((m, originalIdx) => ({
+      marble: m,
+      state: marbleStates[originalIdx],
+      originalIdx
+    })).sort((a, b) => b.marble.position.y - a.marble.position.y);
+    
+    document.getElementById('positions').innerHTML = sorted.map((item, idx) => {
+      const finishedClass = item.state.finished ? 'finished' : '';
+      const placeText = item.state.finished ? `✓ #${item.state.finishPlace}` : `${Math.floor((item.marble.position.y/trackHeight)*100)}%`;
+      return `
+        <div class="leader-item ${finishedClass}" style="border-left: 4px solid ${item.state.color}; background: rgba(255,255,255,0.03)">
+          <span>${idx + 1}. ${item.state.name}</span>
+          <span style="color:#00ff88; font-weight:bold;">${placeText}</span>
+        </div>
+      `;
+    }).join('');
+  });
+
+  Events.on(engine, 'collisionStart', (event) => {
+  event.pairs.forEach(pair => {
+    // Finish line detection
+    if (pair.bodyA.label === 'finish' || pair.bodyB.label === 'finish') {
+      const marble = (pair.bodyA.label === 'finish') ? pair.bodyB : pair.bodyA;
+      const marbleIdx = marbles.indexOf(marble);
+      
+      if (marbleIdx !== -1 && !marbleStates[marbleIdx].finished) {
+        marbleStates[marbleIdx].finished = true;
+        finishOrder.push({
+          name: marbleStates[marbleIdx].name,
+          color: marbleStates[marbleIdx].color,
+          place: finishOrder.length + 1
+        });
+        marbleStates[marbleIdx].finishPlace = finishOrder.length;
+        
+        if (finishOrder.length === 1) {
+          won = true;
+          const winDiv = document.getElementById('winner');
+          winDiv.innerHTML = `${marbleStates[marbleIdx].name.toUpperCase()} WINS!`;
+          winDiv.style.display = 'block';
+          winDiv.style.color = marbleStates[marbleIdx].color;
+          
+          setTimeout(() => {
+            document.getElementById('finishList').style.display = 'block';
+          }, 2000);
+        }
+        
+        document.getElementById('finishOrder').innerHTML = finishOrder.map(f => `
+          <div class="finish-item" style="border-color: ${f.color}; background: rgba(255,255,255,0.05)">
+            <strong>${f.place}.</strong> ${f.name}
+          </div>
+        `).join('');
+      }
+    }
+    
+    // Wall bounce handler - push marbles toward center with 2x velocity
+    if (pair.bodyA.label === 'leftWall' || pair.bodyA.label === 'rightWall') {
+      const marble = pair.bodyB;
+      if (marbles.includes(marble)) {
+        Body.setVelocity(marble, {
+          x: -marble.velocity.x * 2,
+          y: marble.velocity.y
+        });
+      }
+    } else if (pair.bodyB.label === 'leftWall' || pair.bodyB.label === 'rightWall') {
+      const marble = pair.bodyA;
+      if (marbles.includes(marble)) {
+        Body.setVelocity(marble, {
+          x: -marble.velocity.x * 2,
+          y: marble.velocity.y
+        });
+      }
+    }
+  });
+});
+
+}
+
+function updateNameTags() {
+  document.querySelectorAll('.marble-label').forEach(el => el.remove());
+  
+  const camY = render.bounds.min.y;
+  
+  marbles.forEach((m, i) => {
+    const screenX = m.position.x;
+    const screenY = m.position.y - camY;
+    
+    if (screenY > -50 && screenY < window.innerHeight + 50) {
+      const label = document.createElement('div');
+      label.className = 'marble-label';
+      label.textContent = marbleStates[i].name;
+      label.style.left = screenX + 'px';
+      label.style.top = (screenY + 18) + 'px';
+      label.style.transform = 'translateX(-50%)';
+      document.body.appendChild(label);
+    }
+  });
+}
+
+window.addEventListener('resize', () => {
+  if (raceStarted) location.reload();
+});
+</script>
+</body>
+</html>
